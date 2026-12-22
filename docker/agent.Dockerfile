@@ -14,7 +14,7 @@
 # インストールスクリプトは動かさない（--ignore-scripts。その機種向けのパッケージは入る）。
 # 版を上げるときは、各機種のパッケージ（@anthropic-ai/claude-code-linux-x64・-arm64）の tgz の
 # package/claude の sha256 を調べて、下の値を一緒に変える
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS install
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS install
 ARG CLAUDE_CODE_VERSION=2.1.311
 ARG CLAUDE_CODE_SHA256_AMD64=86dc1fcc69498159eaf15f446613e847010f9036bfbbdffd4c49350be8489ada
 ARG CLAUDE_CODE_SHA256_ARM64=2e2496c9a8065df93acb0fca2d341f59a6b8777649b2e025ab8c9bcd5eef61f3
