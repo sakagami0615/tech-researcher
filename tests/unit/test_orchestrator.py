@@ -631,6 +631,39 @@ def test_agent_service_is_read_only_without_data_or_tools():
         )  # agent のイメージにコードと設定を入れない（structure.md 2.2）
 
 
+def test_worker_dockerfile_pins_digests_and_hardens_tls():
+    """worker.Dockerfile は全ステージでダイジェストを固定し、最新 CA ストアと安全な uv 版を使う。"""
+    dockerfile = (ROOT / "docker" / "worker.Dockerfile").read_text(encoding="utf-8")
+    froms = re.findall(r"^FROM (\S+)", dockerfile, re.MULTILINE)
+    assert len(froms) == 3
+    assert all(re.search(r"@sha256:[0-9a-f]{64}$", f) for f in froms)
+
+    # uv は侵害済み CA / ZIP 解析の脆弱性修正済み版（0.13.10 以降）を使う
+    uv_match = re.match(
+        r"^ghcr\.io/astral-sh/uv:(\d+)\.(\d+)\.(\d+)@sha256:[0-9a-f]{64}$", froms[0]
+    )
+    assert uv_match is not None
+    uv_version = tuple(int(part) for part in uv_match.groups())
+    assert uv_version >= (0, 13, 10)
+
+    env = dict(re.findall(r"^(?:ENV\s+|\s+)([A-Z_]+)=(\S+?)(?: \\)?$", dockerfile, re.MULTILINE))
+    assert env["UV_SYSTEM_CERTS"] == "true"
+
+    # build ステージと実行ステージの双方でパッケージ・CA 証明書を更新してリストを消す
+    stages = re.split(r"(?m)^FROM ", dockerfile)[1:]
+    assert len(stages) == 3
+    build_stage, runtime_stage = stages[1], stages[2]
+    for stage in (build_stage, runtime_stage):
+        assert "apt-get upgrade --yes" in stage
+        assert "ca-certificates" in stage
+        assert "update-ca-certificates --fresh" in stage
+        assert "rm -rf /var/lib/apt/lists/*" in stage
+
+    # 実行ステージには uv を入れず、非 root で動かす
+    assert "COPY --from=uv" not in runtime_stage
+    assert re.search(r"^USER 65534:65534$", runtime_stage, re.MULTILINE)
+
+
 # --- 要約 ---
 
 
