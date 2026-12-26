@@ -11,11 +11,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      UV_SYSTEM_CERTS: "true"
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.12.0"
+          version: "0.14.0"
       - name: 依存を入れる
         run: uv sync --locked
       - name: 整形の確認
