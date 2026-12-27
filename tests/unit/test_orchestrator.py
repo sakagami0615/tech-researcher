@@ -664,6 +664,32 @@ def test_worker_dockerfile_pins_digests_and_hardens_tls():
     assert re.search(r"^USER 65534:65534$", runtime_stage, re.MULTILINE)
 
 
+def test_ci_workflow_pins_setup_uv_and_hardens_uv_tls():
+    """CI は setup-uv を SHA 固定し、worker と同版の安全な uv とシステム CA を使う。"""
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    dockerfile = (ROOT / "docker" / "worker.Dockerfile").read_text(encoding="utf-8")
+
+    # setup-uv はコミット SHA で固定する
+    assert re.search(r"uses:\s+astral-sh/setup-uv@[0-9a-f]{40}\b", ci)
+
+    # uv は脆弱性修正済み版（0.13.10 以降）かつ worker.Dockerfile と同版にする
+    ci_uv_match = re.search(r'^\s+version:\s+"(\d+)\.(\d+)\.(\d+)"\s*$', ci, re.MULTILINE)
+    worker_uv_match = re.search(
+        r"^FROM ghcr\.io/astral-sh/uv:(\d+)\.(\d+)\.(\d+)@sha256:[0-9a-f]{64}\b",
+        dockerfile,
+        re.MULTILINE,
+    )
+    assert ci_uv_match is not None
+    assert worker_uv_match is not None
+    ci_uv_version = tuple(int(part) for part in ci_uv_match.groups())
+    worker_uv_version = tuple(int(part) for part in worker_uv_match.groups())
+    assert ci_uv_version >= (0, 13, 10)
+    assert ci_uv_version == worker_uv_version
+
+    # システム CA ストアで TLS 検証する
+    assert re.search(r'^\s+UV_SYSTEM_CERTS:\s+"true"\s*$', ci, re.MULTILINE)
+
+
 # --- 要約 ---
 
 
